@@ -1,0 +1,162 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated HyperBank account owner profile and primary balance summary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Account holder display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Account holder email."
+        },
+        "balanceRub": {
+          "type": "number",
+          "description": "Aggregate liquid vault balance in RUB."
+        },
+        "cashbackPoints": {
+          "type": "integer",
+          "description": "HyperPoints cashback reward balance."
+        },
+        "preferredFormation": {
+          "type": "string",
+          "enum": ["JARVIS_ORB", "SPHERE", "CUBE", "VORTEX", "GALACTIC", "PULSE"],
+          "description": "Selected interactive 3D particle formation."
+        },
+        "initialized": {
+          "type": "boolean",
+          "description": "Indicates starter vault & virtual card provisioning completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "balanceRub", "cashbackPoints", "preferredFormation", "initialized", "createdAt", "updatedAt"]
+    },
+    "BankCard": {
+      "title": "BankCard",
+      "description": "Virtual or metal HyperBank payment card owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Card label such as Hyper Quantum or Obsidian Black."
+        },
+        "lastFour": {
+          "type": "string",
+          "description": "Last 4 digits of the card."
+        },
+        "cardNumberMasked": {
+          "type": "string",
+          "description": "Masked display PAN."
+        },
+        "expiry": {
+          "type": "string",
+          "description": "Card expiration MM/YY."
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["QUANTUM", "OBSIDIAN", "VIRTUAL"],
+          "description": "Card visual tier."
+        },
+        "balance": {
+          "type": "number",
+          "description": "Allocated card balance."
+        },
+        "spendingLimit": {
+          "type": "number",
+          "description": "Monthly spending cap."
+        },
+        "frozen": {
+          "type": "boolean",
+          "description": "Whether the card is temporarily frozen."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "lastFour", "cardNumberMasked", "expiry", "tier", "balance", "spendingLimit", "frozen", "createdAt", "updatedAt"]
+    },
+    "BankTransaction": {
+      "title": "BankTransaction",
+      "description": "Immutable financial transaction record inside a user's ledger.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Merchant or transfer recipient name."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Transaction note or card label."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["TRANSFER", "TOPUP", "SUBSCRIPTION", "CASHBACK", "SHOPPING", "CRYPTO"],
+          "description": "Transaction category."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive transaction amount."
+        },
+        "incoming": {
+          "type": "boolean",
+          "description": "True for incoming credit, false for outgoing debit."
+        },
+        "cardId": {
+          "type": "string",
+          "description": "Associated card document ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "subtitle", "category", "amount", "incoming", "cardId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and vault summary."
+    },
+    "/users/{userId}/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/BankCard" },
+      "description": "User-owned HyperBank cards."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/BankTransaction" },
+      "description": "User-owned immutable transaction history."
+    }
+  }
+}

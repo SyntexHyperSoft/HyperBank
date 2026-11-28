@@ -1,0 +1,141 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidFormation(f) {
+      return f in ['JARVIS_ORB', 'SPHERE', 'CUBE', 'VORTEX', 'GALACTIC', 'PULSE'];
+    }
+
+    function isValidTier(t) {
+      return t in ['QUANTUM', 'OBSIDIAN', 'VIRTUAL'];
+    }
+
+    function isValidCategory(c) {
+      return c in ['TRANSFER', 'TOPUP', 'SUBSCRIPTION', 'CASHBACK', 'SHOPPING', 'CRYPTO'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.balanceRub is number && data.balanceRub >= 0 && data.balanceRub <= 1000000000 &&
+             data.cashbackPoints is int && data.cashbackPoints >= 0 && data.cashbackPoints <= 10000000 &&
+             isValidFormation(data.preferredFormation) &&
+             data.initialized is bool;
+    }
+
+    function isValidBankCard(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 40 &&
+             data.lastFour is string && data.lastFour.size() == 4 &&
+             data.cardNumberMasked is string && data.cardNumberMasked.size() >= 4 && data.cardNumberMasked.size() <= 30 &&
+             data.expiry is string && data.expiry.size() >= 3 && data.expiry.size() <= 10 &&
+             isValidTier(data.tier) &&
+             data.balance is number && data.balance >= 0 && data.balance <= 1000000000 &&
+             data.spendingLimit is number && data.spendingLimit >= 0 && data.spendingLimit <= 1000000000 &&
+             data.frozen is bool;
+    }
+
+    function isValidBankTransaction(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             data.subtitle is string && data.subtitle.size() <= 80 &&
+             isValidCategory(data.category) &&
+             data.amount is number && data.amount > 0 && data.amount <= 1000000000 &&
+             data.incoming is bool &&
+             data.cardId is string && data.cardId.size() >= 1 && data.cardId.size() <= 64;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'balanceRub', 'cashbackPoints', 'preferredFormation', 'initialized', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'balanceRub', 'cashbackPoints', 'preferredFormation', 'initialized', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming(), userId) &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['balanceRub', 'cashbackPoints', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['preferredFormation', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+                       );
+
+      allow delete: if false;
+
+      match /cards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(cardId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'lastFour', 'cardNumberMasked', 'expiry', 'tier', 'balance', 'spendingLimit', 'frozen', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'lastFour', 'cardNumberMasked', 'expiry', 'tier', 'balance', 'spendingLimit', 'frozen', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidBankCard(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidBankCard(incoming(), userId) &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['frozen', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['spendingLimit', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(cardId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'subtitle', 'category', 'amount', 'incoming', 'cardId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'subtitle', 'category', 'amount', 'incoming', 'cardId', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidBankTransaction(incoming(), userId);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

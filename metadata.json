@@ -1,0 +1,6 @@
+{
+  "name": "HyperBank",
+  "description": "Deep black-and-blue digital banking experience with interactive 3D particle effects, smooth transitions, and cloud-synced accounts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
